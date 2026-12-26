@@ -48,3 +48,11 @@ node tools/preview.mjs
   - 核心互動流程全通：7/7 預設範例（雙分支正交折線）渲染、`v001 · Beta` 與 `by TaiOne` 頁首顯示、新增節點、即時編輯節點同步 Mermaid、編輯 Mermaid 新增節點即時反映至畫布、`TD` ↔ `LR` 切換與復原、重整還原、繁中切換、SVG 實體下載、手機抽屜切換、`file://` 直開 `offline.html` 互動正常。
 - **已知限制（Beta 期）**：畫布操作介面目前完整支援英文與繁體中文（其餘 16 語系共用說明外殼已齊全，轉正移除 Beta 標記前再一次補齊）；iOS/Android 實機手勢、主畫面安裝與雙指縮放待正式上線後實機複驗；`history/index.json` 為首版空陣列 `[]`。
 - **下一步**：由常駐「GH 發布員」單線排隊建倉 `flow-chart`、推送 `main`、啟用 Pages、線上驗收與投遞 `directory-queue`（建議公開清單一句簡介：「免登入無物件上限的流程圖工具，拖拉節點自動連線，即時雙向同步 Mermaid 並匯出 SVG / PNG。」）。
+
+## GitHub 發布紀錄（GH 發布員）
+- **發布時間**：2026-12-26T13:52:14.008Z
+- **GitHub 儲存庫**：https://github.com/peterkuo/flow-chart（Public，分支 `main`）
+- **Pages 來源**：`main` 根目錄（`/`）
+- **正式網址**：https://peterkuo.github.io/flow-chart/
+- **發布版號**：v001
+- **公關佇列**：已透過 `publish-app.mjs flow-chart --sync --queue` 投遞至 `webApps` 待合批收錄。
