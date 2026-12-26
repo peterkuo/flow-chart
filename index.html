@@ -1,0 +1,322 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="author" content="TaiOne">
+  <meta name="theme-color" content="#f5f3ec">
+  <meta name="description" content="Flow Chart — a free offline flowchart drawer with drag-and-drop shapes, smart connectors, two-way Mermaid sync, and SVG export.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Flow Chart">
+  <meta property="og:description" content="Draw unlimited flowchart nodes with smart connectors, live two-way Mermaid sync, and SVG export. 100% private and offline.">
+  <title>Flow Chart — Free Offline Flowchart &amp; Mermaid Editor</title>
+  <!-- web:head -->
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./icons/app-192.png">
+  <link rel="apple-touch-icon" href="./icons/app-180.png">
+  <link rel="stylesheet" href="./style.css">
+  <script defer src="./version.js"></script>
+  <script defer src="./locales.js"></script>
+  <script defer src="./mermaid.js"></script>
+  <script defer src="./app.js"></script>
+  <script defer src="./site.js"></script>
+  <script defer src="./download.js"></script>
+  <script defer src="./versions.js"></script>
+  <!-- /web:head -->
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <svg class="brand-mark" viewBox="0 0 28 28" aria-hidden="true">
+          <rect x="7" y="2.5" width="14" height="5.5" rx="2.75" fill="#e8e4d6" stroke="currentColor" stroke-width="1.6"/>
+          <path d="M14 8v3.2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+          <polygon points="14,11.4 20.4,15.5 14,19.6 7.6,15.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>
+          <path d="M7.6 15.5H5.8v4.8M20.4 15.5h1.8v4.8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+          <rect x="2.2" y="20.6" width="7.2" height="4.8" rx="1.2" fill="none" stroke="currentColor" stroke-width="1.6"/>
+          <rect x="18.6" y="20.6" width="7.2" height="4.8" rx="1.2" fill="none" stroke="currentColor" stroke-width="1.6"/>
+        </svg>
+        <div class="brand-copy">
+          <strong id="appTitle">Flow Chart</strong>
+          <span class="meta-line" dir="ltr"><small id="version"></small><span class="byline">by TaiOne</span></span>
+        </div>
+      </div>
+
+      <div class="topbar-center">
+        <button id="diagramsBtn" class="tool-btn" type="button" aria-haspopup="dialog">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="3" width="6" height="6" rx="1.2" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="11" y="3" width="6" height="6" rx="1.2" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="3" y="11" width="14" height="6" rx="1.2" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>
+          <span id="currentDiagramName" class="btn-label truncate">Order Fulfillment</span>
+        </button>
+        <div class="tool-group desk-only">
+          <button id="undoBtn" class="icon-btn" type="button" title="Undo (Ctrl+Z)" aria-label="Undo">
+            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7 6L3.5 9.5 7 13" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 9.5h7.5a4.5 4.5 0 0 1 0 9H9" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+          </button>
+          <button id="redoBtn" class="icon-btn" type="button" title="Redo (Ctrl+Shift+Z)" aria-label="Redo">
+            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M13 6l3.5 3.5L13 13" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M16 9.5H8.5a4.5 4.5 0 0 0 0 9H11" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <button id="mobDiagramsBtn" class="icon-btn mob-only" type="button" aria-label="Diagrams" aria-haspopup="dialog">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="3" width="6" height="6" rx="1.2" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="11" y="3" width="6" height="6" rx="1.2" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="3" y="11" width="14" height="6" rx="1.2" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>
+        </button>
+        <button id="mermaidToggleBtn" class="tool-btn desk-only active" type="button" aria-pressed="true">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7 5L3 10l4 5M13 5l4 5-4 5M11 4l-2 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <span class="btn-label" data-ui="mermaidToggle">Mermaid</span>
+        </button>
+        <button id="exportBtn" class="tool-btn primary desk-only" type="button" aria-haspopup="dialog">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v9.5M6.5 9L10 12.5 13.5 9M4 15.5h12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <span class="btn-label" data-ui="exportBtn">Export</span>
+        </button>
+        <select id="language" aria-label="Language"></select>
+        <button id="help" class="icon-btn" type="button" aria-label="Help" aria-haspopup="dialog">?</button>
+      </div>
+    </header>
+
+    <div class="workspace" id="workspace">
+      <aside class="palette-dock" id="paletteDock" aria-label="Shapes">
+        <span class="dock-heading" data-ui="shapes">Shapes</span>
+        <div class="palette-list" id="paletteList">
+          <button class="shape-btn" type="button" data-shape="round" draggable="true">
+            <svg viewBox="0 0 36 22" aria-hidden="true"><rect x="2" y="3" width="32" height="16" rx="8" fill="#eef3ee" stroke="currentColor" stroke-width="1.6"/></svg>
+            <span data-ui="shapeRound">Start / End</span>
+          </button>
+          <button class="shape-btn" type="button" data-shape="rect" draggable="true">
+            <svg viewBox="0 0 36 22" aria-hidden="true"><rect x="2" y="3" width="32" height="16" rx="3" fill="#fffef9" stroke="currentColor" stroke-width="1.6"/></svg>
+            <span data-ui="shapeRect">Process</span>
+          </button>
+          <button class="shape-btn" type="button" data-shape="diamond" draggable="true">
+            <svg viewBox="0 0 36 22" aria-hidden="true"><polygon points="18,2 34,11 18,20 2,11" fill="#fdf6e7" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
+            <span data-ui="shapeDiamond">Decision</span>
+          </button>
+          <button class="shape-btn" type="button" data-shape="parallelogram" draggable="true">
+            <svg viewBox="0 0 36 22" aria-hidden="true"><polygon points="8,3 34,3 28,19 2,19" fill="#f9efe9" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
+            <span data-ui="shapeParallelogram">Data I/O</span>
+          </button>
+          <button class="shape-btn" type="button" data-shape="cylinder" draggable="true">
+            <svg viewBox="0 0 36 22" aria-hidden="true"><ellipse cx="18" cy="6" rx="13" ry="3.5" fill="#edf1f5" stroke="currentColor" stroke-width="1.5"/><path d="M5 6v10c0 1.9 5.8 3.5 13 3.5s13-1.6 13-3.5V6" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>
+            <span data-ui="shapeCylinder">Database</span>
+          </button>
+          <button class="shape-btn" type="button" data-shape="subroutine" draggable="true">
+            <svg viewBox="0 0 36 22" aria-hidden="true"><rect x="2" y="3" width="32" height="16" rx="2" fill="#fffef9" stroke="currentColor" stroke-width="1.6"/><path d="M7 3v16M29 3v16" stroke="currentColor" stroke-width="1.5"/></svg>
+            <span data-ui="shapeSubroutine">Subroutine</span>
+          </button>
+          <button class="shape-btn" type="button" data-shape="circle" draggable="true">
+            <svg viewBox="0 0 36 22" aria-hidden="true"><circle cx="18" cy="11" r="8.5" fill="#fffef9" stroke="currentColor" stroke-width="1.6"/></svg>
+            <span data-ui="shapeCircle">Connector</span>
+          </button>
+        </div>
+      </aside>
+
+      <main class="canvas-stage" id="canvasStage">
+        <div class="connect-banner" id="connectBanner" hidden>
+          <span data-ui="connectHint">Tap another node to connect</span>
+          <button id="cancelConnectBtn" type="button" data-ui="connectCancel">Cancel connect</button>
+        </div>
+
+        <svg id="canvasSvg" class="canvas-svg" dir="ltr" role="img" aria-label="Flowchart canvas">
+          <defs>
+            <marker id="arrowSolid" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M 1 1.2 L 9 5 L 1 8.8 z" fill="#2c382f"/>
+            </marker>
+            <marker id="arrowActive" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M 1 1.2 L 9 5 L 1 8.8 z" fill="#345747"/>
+            </marker>
+          </defs>
+          <g id="viewport">
+            <g id="edgesLayer"></g>
+            <g id="draftEdgeLayer"></g>
+            <g id="nodesLayer"></g>
+            <g id="portsLayer"></g>
+          </g>
+        </svg>
+
+        <textarea id="inlineEditor" class="inline-editor" hidden rows="2" aria-label="Edit label"></textarea>
+
+        <section id="inspectorBar" class="inspector-bar" hidden aria-label="Selection inspector">
+          <div id="nodeInspector" class="inspector-content" hidden>
+            <label class="field inline-field">
+              <span class="sr-only" data-ui="nodeLabel">Label</span>
+              <input id="nodeLabelInput" type="text" placeholder="Label">
+            </label>
+            <select id="nodeShapeSelect" aria-label="Shape">
+              <option value="round">Start / End</option>
+              <option value="rect">Process</option>
+              <option value="diamond">Decision</option>
+              <option value="parallelogram">Data I/O</option>
+              <option value="cylinder">Database</option>
+              <option value="subroutine">Subroutine</option>
+              <option value="circle">Connector</option>
+            </select>
+            <div class="swatches" id="nodeColorSwatches" role="group" aria-label="Color">
+              <button class="swatch" type="button" data-color="paper" aria-label="Paper"></button>
+              <button class="swatch" type="button" data-color="sage" aria-label="Sage"></button>
+              <button class="swatch" type="button" data-color="amber" aria-label="Amber"></button>
+              <button class="swatch" type="button" data-color="slate" aria-label="Slate"></button>
+              <button class="swatch" type="button" data-color="clay" aria-label="Clay"></button>
+            </div>
+            <div class="inspector-actions">
+              <button id="connectNodeBtn" class="chip-btn" type="button" data-ui="connectBtn">Connect</button>
+              <button id="addNextNodeBtn" class="chip-btn primary" type="button" data-ui="addNext">+ Next</button>
+              <button id="dupNodeBtn" class="chip-btn" type="button" data-ui="dupNode">Copy</button>
+              <button id="delNodeBtn" class="chip-btn danger" type="button" data-ui="delNode">Delete</button>
+            </div>
+          </div>
+
+          <div id="edgeInspector" class="inspector-content" hidden>
+            <label class="field inline-field">
+              <span class="sr-only" data-ui="edgeLabel">Arrow label</span>
+              <input id="edgeLabelInput" type="text" placeholder="Arrow label">
+            </label>
+            <select id="edgeStyleSelect" aria-label="Line style">
+              <option value="solid">Solid</option>
+              <option value="dashed">Dashed</option>
+              <option value="thick">Thick</option>
+            </select>
+            <select id="edgeCurveSelect" aria-label="Route style">
+              <option value="elbow">Elbow</option>
+              <option value="smooth">Smooth</option>
+              <option value="straight">Straight</option>
+            </select>
+            <div class="inspector-actions">
+              <button id="reverseEdgeBtn" class="chip-btn" type="button" data-ui="edgeReverse">Reverse</button>
+              <button id="delEdgeBtn" class="chip-btn danger" type="button" data-ui="delNode">Delete</button>
+            </div>
+          </div>
+        </section>
+
+        <div class="canvas-hud">
+          <div class="hud-group" dir="ltr">
+            <button id="dirToggleBtn" class="hud-btn" type="button" title="Toggle flow direction">TD</button>
+            <button id="autoLayoutBtn" class="hud-btn" type="button">
+              <svg viewBox="0 0 18 18" aria-hidden="true"><rect x="6" y="2" width="6" height="4" rx="1" fill="none" stroke="currentColor" stroke-width="1.5"/><rect x="1.5" y="12" width="5.5" height="4" rx="1" fill="none" stroke="currentColor" stroke-width="1.5"/><rect x="11" y="12" width="5.5" height="4" rx="1" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M9 6v3M4.2 12V9h9.5v3" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>
+              <span data-ui="autoLayout">Auto layout</span>
+            </button>
+            <button id="snapToggleBtn" class="hud-btn active" type="button" aria-pressed="true" data-ui="snapGrid">Snap</button>
+          </div>
+          <span id="statsPill" class="stats-pill" dir="ltr">0 nodes · 0 edges</span>
+          <div class="hud-group zoom-group" dir="ltr">
+            <button id="zoomOutBtn" class="hud-btn square" type="button" aria-label="Zoom out">−</button>
+            <button id="fitViewBtn" class="hud-btn mono" type="button" aria-label="Fit view">100%</button>
+            <button id="zoomInBtn" class="hud-btn square" type="button" aria-label="Zoom in">+</button>
+          </div>
+        </div>
+      </main>
+
+      <aside class="mermaid-dock" id="mermaidDock" aria-label="Mermaid code">
+        <div class="dock-header">
+          <div>
+            <h2 data-ui="mermaidTitle">Mermaid Sync</h2>
+            <p class="dock-sub" data-ui="mermaidHint">Edit diagram or code — both stay in sync.</p>
+          </div>
+          <button id="closeMermaidBtn" class="icon-btn small" type="button" aria-label="Close Mermaid panel">×</button>
+        </div>
+        <div class="mermaid-toolbar">
+          <button id="mermaidFormatBtn" class="chip-btn" type="button" data-ui="mermaidFormat">Format</button>
+          <button id="mermaidCopyBtn" class="chip-btn" type="button" data-ui="mermaidCopy">Copy</button>
+          <button id="mermaidDownloadBtn" class="chip-btn" type="button" data-ui="mermaidDownload">.mmd</button>
+          <span id="mermaidStatus" class="sync-status ok" role="status">Synced</span>
+        </div>
+        <textarea id="mermaidInput" class="mermaid-input" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off" dir="ltr" aria-label="Mermaid flowchart code"></textarea>
+        <p class="shortcut-hint" data-ui="shortcutHint">Double-click to edit · Drag ports to connect · Space+drag to pan · Del to remove</p>
+      </aside>
+    </div>
+
+    <nav class="mobile-bar" aria-label="Mobile tools">
+      <button id="mobShapesBtn" class="mob-btn" type="button">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 4v12M4 10h12" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>
+        <span data-ui="shapes">Shapes</span>
+      </button>
+      <button id="mobUndoBtn" class="mob-btn" type="button">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7 6L3.5 9.5 7 13" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 9.5h7.5a4.5 4.5 0 0 1 0 9H9" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+        <span data-ui="undo">Undo</span>
+      </button>
+      <button id="mobMermaidBtn" class="mob-btn" type="button">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7 5L3 10l4 5M13 5l4 5-4 5M11 4l-2 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span data-ui="mermaidToggle">Mermaid</span>
+      </button>
+      <button id="mobExportBtn" class="mob-btn" type="button">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v9.5M6.5 9L10 12.5 13.5 9M4 15.5h12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span data-ui="exportBtn">Export</span>
+      </button>
+    </nav>
+  </div>
+
+  <dialog id="diagramsDialog" aria-labelledby="diagramsHeading">
+    <form method="dialog" class="dialog-head">
+      <h2 id="diagramsHeading" data-ui="diagrams">Diagrams</h2>
+      <button id="closeDiagrams" class="icon-btn small" aria-label="Close">×</button>
+    </form>
+    <div class="diagram-rename-row">
+      <label class="sr-only" for="diagramNameInput" data-ui="renameDiagram">Diagram name</label>
+      <input id="diagramNameInput" type="text" maxlength="80">
+      <button id="newDiagramBtn" class="chip-btn primary" type="button" data-ui="newDiagram">New diagram</button>
+    </div>
+    <ul id="diagramsList" class="diagrams-list"></ul>
+    <h3 data-ui="templates">Templates</h3>
+    <div id="templatesGrid" class="templates-grid"></div>
+  </dialog>
+
+  <dialog id="exportDialog" aria-labelledby="exportHeading">
+    <form method="dialog" class="dialog-head">
+      <h2 id="exportHeading" data-ui="exportTitle">Export &amp; Backup</h2>
+      <button id="closeExport" class="icon-btn small" aria-label="Close">×</button>
+    </form>
+    <label class="check-row">
+      <input id="transparentBgCheck" type="checkbox">
+      <span data-ui="exportSvgTransparent">Transparent background</span>
+    </label>
+    <div class="export-grid">
+      <button id="exportSvgBtn" class="export-item primary" type="button" data-ui="exportSvg">Download SVG</button>
+      <button id="copySvgBtn" class="export-item" type="button" data-ui="copySvg">Copy SVG code</button>
+      <button id="exportPngBtn" class="export-item" type="button" data-ui="exportPng">Download PNG (2×)</button>
+      <button id="exportMmdBtn" class="export-item" type="button" data-ui="exportMmd">Download Mermaid (.mmd)</button>
+      <button id="shareMermaidBtn" class="export-item" type="button" data-ui="shareMermaid">Share Mermaid text</button>
+      <button id="exportJsonBtn" class="export-item" type="button" data-ui="exportJson">Backup JSON</button>
+      <button id="importJsonBtn" class="export-item" type="button" data-ui="importJson">Import JSON</button>
+      <button id="resetDemoBtn" class="export-item subtle" type="button" data-ui="resetDemo">Restore example</button>
+    </div>
+    <input id="importJsonInput" type="file" accept=".json,application/json" hidden>
+  </dialog>
+
+  <dialog id="helpDialog" aria-labelledby="guide">
+    <form method="dialog" class="dialog-head">
+      <h2 id="guide" data-text="help">Help</h2>
+      <button id="close" class="icon-btn small" aria-label="Close">×</button>
+    </form>
+    <h3 data-text="aboutTitle">About Flow Chart</h3>
+    <p data-text="aboutBody"></p>
+    <!-- web:install -->
+    <button id="update" type="button" data-text="checkUpdate" hidden>Check for updates and install</button>
+    <p data-text="browserUpdates"></p>
+    <span id="updateStatus" role="status"></span>
+    <a id="offline" href="./offline.html" download="flow-chart.html">
+      <span data-text="download">Download offline HTML</span> <small dir="ltr">Ctrl+S · ⌘S</small>
+    </a>
+    <p data-text="downloadHelp"></p>
+    <details id="versions">
+      <summary data-text="pastTitle">Version history</summary>
+      <div class="current-version"><span data-text="pastCurrent">Current version</span> <bdi id="activeVersion" dir="ltr"></bdi></div>
+      <p data-text="pastHint"></p>
+      <p id="versionNotice" role="status" hidden></p>
+      <ul id="pastVersions"></ul>
+      <button id="allVersions" type="button" data-text="pastAll" hidden>Show all versions</button>
+    </details>
+    <h3>iPhone / iPad</h3>
+    <p data-text="installApple"></p>
+    <h3>Android</h3>
+    <p data-text="installAndroid"></p>
+    <!-- /web:install -->
+    <footer>
+      <p data-text="author"></p>
+      <div class="footer-links">
+        <a id="feedback" href="https://peterkuo.github.io/webApps/feedback/?app=flow-chart&amp;lang=en" target="_blank" rel="noopener noreferrer" data-text="feedback">Report issue / suggestion / wish</a>
+        <a href="./LICENSE" dir="ltr">© 2026 TaiOne · MIT License</a>
+      </div>
+    </footer>
+  </dialog>
+
+  <div id="toast" popover="manual" role="status" aria-live="polite"></div>
+</body>
+</html>
