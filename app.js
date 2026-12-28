@@ -199,6 +199,7 @@
   function loadStore() {
     try {
       const raw = localStorage.getItem(STORE_KEY);
+      lastRaw = raw;
       if (raw) {
         const parsed = JSON.parse(raw);
         if (parsed && Array.isArray(parsed.diagrams)) {
@@ -220,17 +221,124 @@
     store = { diagrams: [deepClone(templates[0])], activeId: templates[0].id };
   }
 
-  function saveStore() {
-    try {
-      localStorage.setItem(STORE_KEY, JSON.stringify({
-        version: 'v001',
-        activeId: store.activeId,
-        diagrams: store.diagrams
-      }));
-    } catch {
-      // Ignore quota / Safari private mode errors
-    }
+  let baseStore;
+  let lastRaw;
+  let savePending = false;
+  let saveFailed = false;
+  const localText = (zh, en) => activeLangCode() === 'zh-TW' ? zh : en;
+  const same = (a, b) => a === b || Boolean(a && b && JSON.stringify(validateDiagram(a)) === JSON.stringify(validateDiagram(b)));
+
+  function warnUnsaved() {
+    saveFailed = true;
+    showToast(localText('無法安全寫入，請先匯出 JSON 備份。', 'Unable to save safely. Export a JSON backup.'), 6500);
   }
+
+  function warnStale() {
+    showToast(localText('其他分頁已更新。相同流程圖的變更會另存副本。', 'Another tab saved changes. Conflicting edits will be saved as a copy.'), 4800);
+  }
+
+  // Web Locks serialize callbacks, but renderer storage updates can arrive
+  // after the next callback begins. Detect writes sharing the same parent.
+  let lastWrite;
+  const settle = () => new Promise(resolve => setTimeout(resolve, 15));
+  function writeStore(next, previous, replacing = false) {
+    let parent = '';
+    try { parent = JSON.parse(previous)?.revision || ''; } catch {}
+    const revision = crypto.randomUUID();
+    const raw = JSON.stringify({ version: 'v001', parent, revision, activeId: next.activeId, diagrams: next.diagrams });
+    localStorage.setItem(STORE_KEY, raw);
+    lastWrite = { parent, revision, base: baseStore, replacing };
+    lastRaw = raw;
+    saveFailed = false;
+  }
+
+  // Never replace a workspace from a stale tab. Compare each diagram with
+  // the last version this editor actually saw, inside the origin-wide lock.
+  function flushStore() {
+    const raw = localStorage.getItem(STORE_KEY);
+    if (raw === lastRaw) {
+      writeStore(store, raw);
+      baseStore = deepClone(store);
+      return;
+    }
+    const latest = raw ? JSON.parse(raw) : { diagrams: [] };
+    if (!Array.isArray(latest.diagrams)) throw Error('Invalid workspace');
+    const remote = new Map(latest.diagrams.map(d => [d.id, d]));
+    if (remote.size !== latest.diagrams.length) throw Error('Duplicate diagram');
+    const base = new Map(baseStore.diagrams.map(d => [d.id, d]));
+    const local = new Map(store.diagrams.map(d => [d.id, d]));
+    let conflict = false;
+    for (const [id, before] of base) {
+      if (local.has(id)) continue;
+      if (same(remote.get(id), before)) remote.delete(id);
+      else if (remote.has(id)) conflict = true;
+    }
+    const forks = [];
+    for (const [id, diagram] of local) {
+      const before = base.get(id);
+      const other = remote.get(id);
+      if (same(diagram, before) || same(diagram, other)) continue;
+      if (same(other, before)) {
+        remote.set(id, diagram);
+      } else {
+        const copy = { ...diagram, id: 'd_' + crypto.randomUUID(),
+          name: diagram.name.slice(0, 60) + localText('（衝突副本）', ' (conflict copy)') };
+        remote.set(copy.id, copy);
+        forks.push([id, copy]);
+        conflict = true;
+      }
+    }
+    if (!remote.size) throw Error('Workspace cleared elsewhere');
+    const active = forks.find(([id]) => id === store.activeId)?.[1].id || store.activeId;
+    const next = { diagrams: [...remote.values()], activeId: remote.has(active) ? active : remote.keys().next().value };
+    writeStore(next, raw);
+    for (const [oldId, copy] of forks) {
+      if (oldId !== store.activeId) continue;
+      for (const d of [...undoStack, ...redoStack]) d.id = copy.id;
+    }
+    store = next;
+    baseStore = deepClone(store);
+    selected = null;
+    if (el('diagramsDialog').open) renderDiagramsDialog();
+    renderAll({ syncMermaid: true });
+    if (conflict) showToast(localText('偵測到衝突，已保留其他分頁的版本。請從圖表清單核對。', 'Conflict detected. The other version was kept. Check the diagrams list.'), 6000);
+  }
+
+  function saveStore() {
+    if (savePending) return;
+    if (!navigator.locks?.request) { warnUnsaved(); return; }
+    savePending = true;
+    navigator.locks.request(STORE_KEY, async () => {
+      await settle();
+      savePending = false;
+      flushStore();
+      await settle();
+    }).catch(() => { savePending = false; warnUnsaved(); });
+  }
+
+  window.addEventListener('storage', event => {
+    if (event.key !== STORE_KEY && event.key !== null) return;
+    try {
+      if (event.newValue !== localStorage.getItem(STORE_KEY) || event.newValue === lastRaw) return;
+      warnStale();
+      const own = lastWrite;
+      lastWrite = null;
+      if (!own || !event.newValue) return;
+      const incoming = JSON.parse(event.newValue);
+      if (incoming.revision && incoming.revision !== own.revision && incoming.parent === own.parent) {
+        // Replay only unsaved edits, never an entire workspace replacement.
+        if (own.replacing) { warnUnsaved(); return; }
+        baseStore = own.base;
+        saveStore();
+      }
+    } catch { warnUnsaved(); }
+  });
+  window.addEventListener('beforeunload', event => {
+    if (savePending || saveFailed || mermaidParseTimer || mermaidHasFocusError) {
+      event.preventDefault();
+      event.returnValue = true;
+    }
+  });
 
   const currentDiagram = () => store.diagrams.find(d => d.id === store.activeId) || store.diagrams[0];
 
@@ -681,7 +789,7 @@
   }
 
   function syncMermaidFromCanvas() {
-    if (mermaidHasFocusError && document.activeElement === el('mermaidInput')) return;
+    if (mermaidHasFocusError || mermaidParseTimer) return;
     const code = FlowMermaid.toMermaid(currentDiagram());
     if (el('mermaidInput').value !== code) {
       el('mermaidInput').value = code;
@@ -850,6 +958,7 @@
   }
 
   function runAutoLayout() {
+    if (mermaidHasFocusError || mermaidParseTimer) return;
     const d = currentDiagram();
     pushUndo();
     const laid = FlowMermaid.autoLayout(d);
@@ -860,6 +969,7 @@
   }
 
   function toggleDirection() {
+    if (mermaidHasFocusError || mermaidParseTimer) return;
     const d = currentDiagram();
     pushUndo();
     d.direction = d.direction === 'TD' ? 'LR' : 'TD';
@@ -1252,7 +1362,10 @@
   // --- Bidirectional Mermaid Input ---
   el('mermaidInput').addEventListener('input', () => {
     clearTimeout(mermaidParseTimer);
+    el('mermaidFormatBtn').disabled = true;
+    el('autoLayoutBtn').disabled = true;
     mermaidParseTimer = setTimeout(() => {
+      mermaidParseTimer = 0;
       const code = el('mermaidInput').value;
       const d = currentDiagram();
       const res = FlowMermaid.parseMermaid(code, d);
@@ -1264,10 +1377,13 @@
         st.textContent = activeLangCode() === 'zh-TW'
           ? `${ui().mermaidError} ${first.line} 行`
           : `${ui().mermaidError} ${first.line}`;
+        st.textContent += localText(' · 保留上次成功的圖，草稿可另存 .mmd', ' · Last valid canvas. Save draft as .mmd');
         st.className = 'sync-status err';
         return;
       }
       mermaidHasFocusError = false;
+      el('mermaidFormatBtn').disabled = false;
+      el('autoLayoutBtn').disabled = false;
       el('mermaidInput').classList.remove('has-error');
       st.textContent = ui().mermaidSynced;
       st.className = 'sync-status ok';
@@ -1287,10 +1403,7 @@
     }, 140);
   });
 
-  el('mermaidFormatBtn').addEventListener('click', () => {
-    runAutoLayout();
-    syncMermaidFromCanvas();
-  });
+  el('mermaidFormatBtn').addEventListener('click', runAutoLayout);
 
   async function copyText(text) {
     try {
@@ -1333,9 +1446,20 @@
     return (String(name || 'flow-chart').replace(/[<>:"/\\|?*\x00-\x1f]/g, '-').trim().slice(0, 60) || 'flow-chart');
   }
 
-  el('mermaidCopyBtn').addEventListener('click', () => copyText(FlowMermaid.toMermaid(currentDiagram())));
+  function mermaidText() {
+    return mermaidHasFocusError || mermaidParseTimer
+      ? el('mermaidInput').value
+      : FlowMermaid.toMermaid(currentDiagram()) + '\n';
+  }
+  function draftBlocksSwitch() {
+    if (!mermaidHasFocusError && !mermaidParseTimer) return false;
+    showToast(localText('請先修正 Mermaid 草稿，可用 .mmd 另存原文。', 'Correct the Mermaid draft first. Save the text as .mmd.'), 4500);
+    return true;
+  }
+
+  el('mermaidCopyBtn').addEventListener('click', () => copyText(mermaidText()));
   el('mermaidDownloadBtn').addEventListener('click', () => {
-    downloadFile(safeFilename(currentDiagram().name) + '.mmd', FlowMermaid.toMermaid(currentDiagram()) + '\n', 'text/plain;charset=utf-8');
+    downloadFile(safeFilename(currentDiagram().name) + '.mmd', mermaidText(), 'text/plain;charset=utf-8');
     showToast(ui().exportedMmd);
   });
 
@@ -1467,7 +1591,7 @@
   });
   el('exportPngBtn').addEventListener('click', exportPng);
   el('exportMmdBtn').addEventListener('click', () => {
-    downloadFile(safeFilename(currentDiagram().name) + '.mmd', FlowMermaid.toMermaid(currentDiagram()) + '\n', 'text/plain;charset=utf-8');
+    downloadFile(safeFilename(currentDiagram().name) + '.mmd', mermaidText(), 'text/plain;charset=utf-8');
     showToast(ui().exportedMmd);
   });
   el('shareMermaidBtn').addEventListener('click', async () => {
@@ -1497,18 +1621,34 @@
   el('importJsonInput').addEventListener('change', async ev => {
     const file = ev.target.files?.[0];
     ev.target.value = '';
-    if (!file) return;
+    if (!file || draftBlocksSwitch()) return;
+    const expected = lastRaw;
     try {
       const parsed = JSON.parse(await file.text());
       const incoming = Array.isArray(parsed?.diagrams) ? parsed.diagrams.map(validateDiagram).filter(Boolean)
         : (validateDiagram(parsed) ? [validateDiagram(parsed)] : []);
       if (!incoming.length) throw Error('empty');
-      store.diagrams = incoming;
-      store.activeId = incoming.some(d => d.id === parsed.activeId) ? parsed.activeId : incoming[0].id;
-      undoStack = [];
-      redoStack = [];
-      selected = null;
-      saveStore();
+      if (new Set(incoming.map(d => d.id)).size !== incoming.length) throw Error('duplicate');
+      if (!navigator.locks?.request) { warnUnsaved(); return; }
+      const replaced = await navigator.locks.request(STORE_KEY, async () => {
+        await settle();
+        if (expected !== lastRaw || expected !== localStorage.getItem(STORE_KEY) ||
+            savePending || saveFailed || draftBlocksSwitch()) return false;
+        const next = { diagrams: incoming,
+          activeId: incoming.some(d => d.id === parsed.activeId) ? parsed.activeId : incoming[0].id };
+        writeStore(next, expected, true);
+        store = next;
+        baseStore = deepClone(store);
+        undoStack = [];
+        redoStack = [];
+        selected = null;
+        await settle();
+        return true;
+      });
+      if (!replaced) {
+        showToast(localText('圖表已更新，匯入已取消。請先備份並重開核對。', 'Workspace changed. Import cancelled. Back up and reload to review.'), 6000);
+        return;
+      }
       renderAll({ syncMermaid: true });
       fitView();
       el('exportDialog').close();
@@ -1569,6 +1709,8 @@
         const copy = deepClone(d);
         copy.id = 'd_' + Date.now().toString(36) + '_' + store.diagrams.length;
         copy.name = d.name + ' (2)';
+        undoStack = [];
+        redoStack = [];
         store.diagrams.push(copy);
         store.activeId = copy.id;
         saveStore();
@@ -1584,7 +1726,11 @@
       del.onclick = () => {
         if (store.diagrams.length <= 1) { showToast(u.cannotDeleteLast); return; }
         store.diagrams = store.diagrams.filter(x => x.id !== d.id);
-        if (store.activeId === d.id) store.activeId = store.diagrams[0].id;
+        if (store.activeId === d.id) {
+          store.activeId = store.diagrams[0].id;
+          undoStack = [];
+          redoStack = [];
+        }
         selected = null;
         saveStore();
         renderDiagramsDialog();
@@ -1620,6 +1766,7 @@
   }
 
   const openDiagrams = () => {
+    if (draftBlocksSwitch()) return;
     renderDiagramsDialog();
     el('diagramsDialog').showModal();
   };
@@ -1686,6 +1833,7 @@
 
   // --- Initial Boot ---
   loadStore();
+  baseStore = deepClone(store);
   translate();
   if (window.innerWidth <= 1024) {
     mermaidOpen = false;
